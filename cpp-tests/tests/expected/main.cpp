@@ -5,6 +5,8 @@
 #include <futures.hpp>
 #include <trait_methods.hpp>
 
+#include <byte_buffers.hpp>
+
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -111,6 +113,13 @@ void renamed_functions() {
     CHECK(capi::fail(0));
     CHECK(!capi::fail(1));
     CHECK(capi::sum({1, 2, 3}).get() == 6);
+}
+
+void byte_buffers() {
+    CHECK(capi::echo_bytes({}).empty());
+    for (const auto &payload : byte_payloads()) {
+        CHECK(capi::echo_bytes(payload) == payload);
+    }
 }
 
 void async_results() {
@@ -231,10 +240,19 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    if (argc > 1) {
+        std::signal(SIGABRT, [](int) { std::_Exit(0); });
+        auto raw = malformed_bytes(argv[1]);
+        CHECK(!raw.empty());
+        read_bytes<capi::uniffi::FfiConverterBytes>(raw);
+        return 1;
+    }
+
     sync_errors();
     error_display();
     renamed_types();
     renamed_functions();
+    byte_buffers();
     async_results();
     continuations();
     cancellation();

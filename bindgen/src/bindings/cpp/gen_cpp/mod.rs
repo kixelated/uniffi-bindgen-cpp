@@ -158,6 +158,7 @@ impl<'a> CppScaffolding<'a> {
 #[template(syntax = "cpp", escape = "none", path = "internal_types.cpp")]
 struct InternalTypeRenderer<'a> {
     ci: &'a ComponentInterface,
+    config: &'a Config,
 }
 
 #[derive(Template)]
@@ -377,7 +378,7 @@ impl<'a> CppWrapper<'a> {
         Self {
             ci,
             config,
-            internal_type_helper_code: InternalTypeRenderer { ci }.render().unwrap(),
+            internal_type_helper_code: InternalTypeRenderer { ci, config }.render().unwrap(),
             type_helper_code: TypeRenderer { ci, config }.render().unwrap(),
         }
     }

@@ -17,29 +17,36 @@ RustBuffer {{ ffi_converter_name }}::lower(const {{ type_name }} &val) {
 }
 
 {{ type_name }} {{ ffi_converter_name }}::read(RustStream &stream) {
-    {{ type_name }} ret;
-    int32_t count;
+    int32_t count = 0;
     stream >> count;
+    if (!stream) {
+        {% call macros::fail("Byte buffer has a truncated length") %}
+    }
+    if (count < 0) {
+        {% call macros::fail("Byte buffer has a negative length") %}
+    }
 
-    ret.reserve(count);
-
-    for (decltype(count) i = 0; i < count; i++) {
-        uint8_t elem;
-        stream >> elem;
-        ret.push_back(elem);
+    {{ type_name }} ret;
+    ret.resize(static_cast<size_t>(count));
+    stream.read(reinterpret_cast<char *>(ret.data()), count);
+    if (stream.gcount() != count) {
+        {% call macros::fail("Byte buffer is shorter than its length") %}
     }
 
     return ret;
 }
 
 void {{ ffi_converter_name }}::write(RustStream &stream, const {{ type_name }} &val) {
+    // allocation_size refused anything longer than int32_t holds.
     stream << static_cast<int32_t>(val.size());
-
-    for (auto &elem : val) {
-        stream << elem;
-    }
+    stream.write(reinterpret_cast<const char *>(val.data()), static_cast<std::streamsize>(val.size()));
 }
 
 uint64_t {{ ffi_converter_name }}::allocation_size(const {{ type_name }} &val) {
-    return static_cast<uint64_t>(sizeof(int32_t) + sizeof(uint8_t) * val.size());
+    // Every lower sizes its value before allocating or writing it, so refusing here leaks nothing
+    // when the refusal throws.
+    if (val.size() > static_cast<size_t>(INT32_MAX)) {
+        {% call macros::fail("Byte buffer is longer than INT32_MAX") %}
+    }
+    return static_cast<uint64_t>(sizeof(int32_t) + val.size());
 }
