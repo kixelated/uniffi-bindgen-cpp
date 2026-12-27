@@ -59,6 +59,8 @@ void malformed() {
 int main(int argc, char **argv) {
     if (argc > 1 && std::strcmp(argv[1], "oversized") == 0) {
         auto payload = std::vector<uint8_t>(static_cast<size_t>(INT32_MAX) + 1);
+        // Refused before Rust sees it, which would panic on the wrapped length instead.
+        CHECK(throws([&] { Converter::allocation_size(payload); }));
         CHECK(throws([&] { capi::capi_echo_bytes(payload); }));
         return 0;
     }
