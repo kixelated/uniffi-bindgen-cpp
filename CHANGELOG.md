@@ -1,3 +1,9 @@
+#### v0.11.0-kixelated.9+v0.32.2
+
+----
+- Core: Copy `bytes` in bulk instead of one stream operation per byte, and fail on a negative
+  length, a truncated buffer, or more than `INT32_MAX` bytes, which were read or written as garbage
+
 #### v0.11.0-kixelated.8+v0.32.2
 
 ----

@@ -288,6 +288,11 @@ pub fn capi_checksum(payload: Vec<u8>) -> u32 {
     payload.iter().map(|&b| b as u32).sum()
 }
 
+#[uniffi::export]
+pub fn capi_echo_bytes(payload: Vec<u8>) -> Vec<u8> {
+    payload
+}
+
 /// Describes which optionals are present.
 #[uniffi::export]
 pub fn capi_describe(

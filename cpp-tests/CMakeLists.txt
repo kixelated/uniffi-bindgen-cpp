@@ -32,7 +32,7 @@ set(BINDINGS_SRC_DIR ${BINDINGS_BUILD_DIR}/bindings)
 
 if (WIN32)
     set(UNIFFI_FIXTURES_LIB uniffi_bindgen_cpp_fixtures.dll)
-    set(ADDITIONAL_LIBS ws2_32 userenv advapi32 ntdll crypt32 Bcrypt)
+    set(ADDITIONAL_LIBS ws2_32 userenv advapi32 ntdll crypt32 Bcrypt synchronization)
 elseif(UNIX AND NOT APPLE)
     set(UNIFFI_FIXTURES_LIB libuniffi_bindgen_cpp_fixtures.so)
     set(ADDITIONAL_LIBS)
@@ -93,6 +93,11 @@ test_case(reserved_field_name)
 test_case(type_flattening)
 test_case(uniffi_bindgen_cpp_fixtures)
 test_case(futures)
+test_case(capi)
+
+# Allocates 2 GiB, so it runs apart from the memcheck case.
+add_test(NAME bytes-oversized-test COMMAND capi-test oversized)
+set_tests_properties(bytes-oversized-test PROPERTIES TIMEOUT 60)
 
 add_executable(async-dispatcher-test
     tests/async_dispatcher/main.cpp
@@ -131,7 +136,7 @@ add_executable(expected-test
     ${EXPECTED_BINDINGS_DIR}/error_types_builtin.cpp
     ${EXPECTED_BINDINGS_DIR}/trait_methods.cpp
     ${EXPECTED_BINDINGS_DIR}/capi.cpp)
-target_include_directories(expected-test PRIVATE ${EXPECTED_BINDINGS_DIR})
+target_include_directories(expected-test PRIVATE ${EXPECTED_BINDINGS_DIR} include)
 target_link_directories(expected-test PRIVATE ${BINDINGS_BUILD_DIR})
 target_link_libraries(expected-test uniffi_bindgen_cpp_fixtures Threads::Threads ${ADDITIONAL_LIBS})
 if (MSVC)
@@ -149,6 +154,16 @@ add_test(NAME expected-value-on-error-test COMMAND expected-test value-on-error)
 set_tests_properties(expected-value-on-error-test PROPERTIES
     TIMEOUT 30
     PASS_REGULAR_EXPRESSION "uniffi: expected::value\\(\\) called on an error")
+# A malformed byte buffer aborts with a message, since no caller could have caused it.
+macro(malformed_test NAME MESSAGE)
+add_test(NAME expected-${NAME}-test COMMAND expected-test ${NAME})
+set_tests_properties(expected-${NAME}-test PROPERTIES
+    TIMEOUT 30
+    PASS_REGULAR_EXPRESSION "uniffi: ${MESSAGE}")
+endmacro(malformed_test)
+malformed_test(negative-bytes "Byte buffer has a negative length")
+malformed_test(truncated-bytes "Byte buffer is shorter than its length")
+malformed_test(truncated-length "Byte buffer has a truncated length")
 list(APPEND EXPECTED_BINDING_FILES
     ${EXPECTED_BINDINGS_DIR}/futures.cpp
     ${EXPECTED_BINDINGS_DIR}/error_types_builtin.cpp
